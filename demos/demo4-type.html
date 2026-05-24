@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 4 — Tekstur í rørslu</title>
+<style>
+  :root { --bg: #15171f; --ink: #f0eadd; --accent: #e8a33d; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: "Geist", system-ui, sans-serif; color: var(--ink); }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .overlay { position: fixed; left:0; right:0; bottom:0; padding: 2rem clamp(1.5rem,4vw,4rem); display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none; z-index:2; }
+  .label { max-width: 30ch; }
+  .label .eyebrow { font-family: ui-monospace,monospace; font-size:0.75rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--accent); margin-bottom:0.5rem; }
+  .label h1 { font-size: clamp(1.5rem,3vw,2.5rem); font-weight:500; letter-spacing:-0.03em; line-height:1.05; }
+  .label p { font-size:0.95rem; color:rgba(240,234,221,0.6); margin-top:0.75rem; max-width:36ch; }
+  .meta { font-family: ui-monospace,monospace; font-size:0.7rem; letter-spacing:0.08em; color:rgba(240,234,221,0.4); text-align:right; line-height:1.8; }
+  .hint { position: fixed; top:2rem; left:50%; transform:translateX(-50%); font-family:ui-monospace,monospace; font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; color:rgba(240,234,221,0.35); z-index:2; pointer-events:none; }
+  .back { position: fixed; top:1.5rem; left:clamp(1.5rem,4vw,4rem); font-family:ui-monospace,monospace; font-size:0.75rem; color:rgba(240,234,221,0.5); text-decoration:none; z-index:3; }
+  .back:hover { color: var(--ink); }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.tsl.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="errbox" style="position:fixed;top:0;left:0;right:0;z-index:99;background:#3a1212;color:#ffb4b4;font-family:ui-monospace,monospace;font-size:12px;padding:10px 16px;display:none;white-space:pre-wrap;line-height:1.5;"></div>
+<script>
+window.__showErr = function(msg){
+  var b = document.getElementById('errbox');
+  if(!b) return;
+  b.style.display = 'block';
+  b.textContent = 'ERROR: ' + msg;
+};
+window.addEventListener('error', function(e){
+  window.__showErr((e.message||e.error||'unknown') + (e.filename ? '\n@ '+e.filename+':'+e.lineno : ''));
+});
+window.addEventListener('unhandledrejection', function(e){
+  window.__showErr('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+});
+</script>
+
+<a href="index.html" class="back">← demos</a>
+<p class="hint">Flyt músina gjøgnum orðini</p>
+<canvas id="c"></canvas>
+<div class="overlay">
+  <div class="label">
+    <p class="eyebrow">Tekstur í rørslu</p>
+    <h1>Orð, ið liva.</h1>
+    <p>Royndir, nýhugsan, úrslit. Far gjøgnum tey við músini.</p>
+  </div>
+  <div class="meta" id="meta">backend: …<br>particles: …</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { WebGPURenderer } from 'three/webgpu';
+import {
+  Fn, vec3, vec4, float, uniform, attribute, mix, smoothstep,
+  length, sin, time, normalize
+} from 'three/tsl';
+import { detectBackend } from './webgpu-shared.js';
+
+const canvas = document.getElementById('c');
+const meta = document.getElementById('meta');
+let backendName = '…';
+let count = 0;
+detectBackend().then(b => { backendName = b; updateMeta(); });
+function updateMeta() { meta.innerHTML = `backend: ${backendName}<br>particles: ${count.toLocaleString()}`; }
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 100);
+camera.position.z = 15;
+
+const renderer = new WebGPURenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x15171f, 1);
+
+const pointer = uniform(new THREE.Vector3(0,0,0));
+const pointerVel = uniform(0);
+
+// Sample three words on three lines.
+function sampleWords() {
+  const cv = document.createElement('canvas');
+  cv.width = 1800; cv.height = 700;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '600 150px Geist, sans-serif';
+  ctx.fillText('Royndir,', 900, 160);
+  ctx.fillText('nýhugsan,', 900, 350);
+  ctx.fillText('úrslit.', 900, 540);
+  const img = ctx.getImageData(0,0,1800,700).data;
+  const pts = [];
+  for (let y=0; y<700; y+=3) for (let x=0; x<1800; x+=3) {
+    if (img[(y*1800+x)*4+3] > 128) {
+      pts.push((x/1800-0.5)*22, -(y/700-0.5)*22*(700/1800), (Math.random()-0.5)*0.4);
+    }
+  }
+  return new Float32Array(pts);
+}
+
+const targets = sampleWords();
+count = targets.length / 3;
+updateMeta();
+
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('aTarget', new THREE.BufferAttribute(targets, 3));
+geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count*3), 3));
+const rnd = new Float32Array(count);
+for (let i=0;i<count;i++) rnd[i]=Math.random();
+geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
+
+// We animate positions in TSL via a node material.
+const nodeMat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+const aTarget = attribute('aTarget','vec3');
+const aRnd = attribute('aRnd','float');
+
+// Wind: particle rests at target, but cursor pushes it away; it springs back.
+// Since we don't have a compute buffer for velocity here, we fake the
+// "wind" as a displacement field around the pointer evaluated per-frame.
+const toP = aTarget.xy.sub(pointer.xy);
+const d = length(toP).max(0.001);
+const push = float(3.0).div(d.mul(d).add(0.4)).mul(pointerVel.mul(0.5).add(0.5));
+const displaced = aTarget.add(vec3(normalize(toP).mul(push), float(0)));
+// Idle shimmer
+const shimmer = sin(time.mul(1.5).add(aRnd.mul(6.28))).mul(0.04);
+nodeMat.positionNode = displaced.add(vec3(shimmer, shimmer.mul(0.6), float(0)));
+
+const heat = smoothstep(float(5.0), float(0.0), d);
+const col = mix(vec3(0.94,0.92,0.86), vec3(0.91,0.64,0.24), heat);
+nodeMat.colorNode = vec4(col, float(0.92));
+nodeMat.scaleNode = float(0.04).add(heat.mul(0.03)).add(aRnd.mul(0.015));
+
+const points = new THREE.Points(geo, nodeMat);
+scene.add(points);
+
+let lastX=0,lastY=0;
+addEventListener('pointermove', (e) => {
+  const px = (e.clientX/innerWidth - 0.5)*2*11;
+  const py = -(e.clientY/innerHeight - 0.5)*2*5;
+  pointer.value.set(px, py, 0);
+  pointerVel.value = Math.min(1, Math.hypot(px-lastX, py-lastY)*0.4);
+  lastX=px; lastY=py;
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  pointerVel.value *= 0.92;
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

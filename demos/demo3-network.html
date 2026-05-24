@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 3 — Netverkið</title>
+<style>
+  :root { --bg: #15171f; --ink: #f0eadd; --accent: #e8a33d; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: "Geist", system-ui, sans-serif; color: var(--ink); }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .overlay { position: fixed; left:0; right:0; bottom:0; padding: 2rem clamp(1.5rem,4vw,4rem); display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none; z-index:2; }
+  .label { max-width: 30ch; }
+  .label .eyebrow { font-family: ui-monospace,monospace; font-size:0.75rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--accent); margin-bottom:0.5rem; }
+  .label h1 { font-size: clamp(1.5rem,3vw,2.5rem); font-weight:500; letter-spacing:-0.03em; line-height:1.05; }
+  .label p { font-size:0.95rem; color:rgba(240,234,221,0.6); margin-top:0.75rem; max-width:36ch; }
+  .meta { font-family: ui-monospace,monospace; font-size:0.7rem; letter-spacing:0.08em; color:rgba(240,234,221,0.4); text-align:right; line-height:1.8; }
+  .hint { position: fixed; top:2rem; left:50%; transform:translateX(-50%); font-family:ui-monospace,monospace; font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; color:rgba(240,234,221,0.35); z-index:2; pointer-events:none; }
+  .back { position: fixed; top:1.5rem; left:clamp(1.5rem,4vw,4rem); font-family:ui-monospace,monospace; font-size:0.75rem; color:rgba(240,234,221,0.5); text-decoration:none; z-index:3; }
+  .back:hover { color: var(--ink); }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.tsl.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="errbox" style="position:fixed;top:0;left:0;right:0;z-index:99;background:#3a1212;color:#ffb4b4;font-family:ui-monospace,monospace;font-size:12px;padding:10px 16px;display:none;white-space:pre-wrap;line-height:1.5;"></div>
+<script>
+window.__showErr = function(msg){
+  var b = document.getElementById('errbox');
+  if(!b) return;
+  b.style.display = 'block';
+  b.textContent = 'ERROR: ' + msg;
+};
+window.addEventListener('error', function(e){
+  window.__showErr((e.message||e.error||'unknown') + (e.filename ? '\n@ '+e.filename+':'+e.lineno : ''));
+});
+window.addEventListener('unhandledrejection', function(e){
+  window.__showErr('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+});
+</script>
+
+<a href="index.html" class="back">← demos</a>
+<p class="hint">Flyt músina gjøgnum netið</p>
+<canvas id="c"></canvas>
+<div class="overlay">
+  <div class="label">
+    <p class="eyebrow">Netverkið</p>
+    <h1>Vit binda ting saman.</h1>
+    <p>Hugskot, kanalar, fólk. Alt hongur saman, og lýsir upp tá tú rørist.</p>
+  </div>
+  <div class="meta" id="meta">backend: …<br>nodes: …</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { WebGPURenderer } from 'three/webgpu';
+import { detectBackend } from './webgpu-shared.js';
+
+const canvas = document.getElementById('c');
+const meta = document.getElementById('meta');
+let backendName = '…';
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 100);
+camera.position.z = 14;
+
+const renderer = new WebGPURenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x15171f, 1);
+
+detectBackend().then(b => { backendName = b; updateMeta(); });
+
+// Generate nodes in a loose 3D cloud.
+const N = 90;
+const nodes = [];
+for (let i = 0; i < N; i++) {
+  nodes.push({
+    pos: new THREE.Vector3(
+      (Math.random()-0.5)*22,
+      (Math.random()-0.5)*13,
+      (Math.random()-0.5)*6
+    ),
+    vel: new THREE.Vector3((Math.random()-0.5)*0.01, (Math.random()-0.5)*0.01, 0),
+    base: null,
+  });
+  nodes[i].base = nodes[i].pos.clone();
+}
+function updateMeta() { meta.innerHTML = `backend: ${backendName}<br>nodes: ${N}`; }
+
+// Node points
+const nodeGeo = new THREE.BufferGeometry();
+const nodePos = new Float32Array(N*3);
+nodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePos, 3));
+const nodeMat = new THREE.PointsMaterial({ color: 0xf0eadd, size: 0.14, transparent: true, opacity: 0.9, sizeAttenuation: true });
+const nodePoints = new THREE.Points(nodeGeo, nodeMat);
+scene.add(nodePoints);
+
+// Lines between near nodes — rebuilt each frame for the ones in range.
+const MAXL = N * 8;
+const lineGeo = new THREE.BufferGeometry();
+const linePos = new Float32Array(MAXL * 6);
+const lineCol = new Float32Array(MAXL * 6);
+lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+lineGeo.setAttribute('color', new THREE.BufferAttribute(lineCol, 3));
+const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5 });
+const lines = new THREE.LineSegments(lineGeo, lineMat);
+scene.add(lines);
+
+const pointer = new THREE.Vector3(0, 0, 0);
+addEventListener('pointermove', (e) => {
+  pointer.set(
+    (e.clientX/innerWidth - 0.5) * 2 * 12,
+    -(e.clientY/innerHeight - 0.5) * 2 * 7,
+    0
+  );
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const LINK_DIST = 3.6;
+const amber = new THREE.Color(0xe8a33d);
+const ink = new THREE.Color(0x3a4150);
+
+renderer.setAnimationLoop(() => {
+  // Drift nodes; attract gently to base; cursor pushes them.
+  for (let i = 0; i < N; i++) {
+    const n = nodes[i];
+    const toBase = n.base.clone().sub(n.pos).multiplyScalar(0.002);
+    n.vel.add(toBase);
+    // cursor influence
+    const toCur = n.pos.clone().sub(pointer);
+    const d = toCur.length();
+    if (d < 5) {
+      toCur.normalize().multiplyScalar((5 - d) * 0.004);
+      n.vel.add(toCur);
+    }
+    n.vel.multiplyScalar(0.96);
+    n.pos.add(n.vel);
+    nodePos[i*3] = n.pos.x; nodePos[i*3+1] = n.pos.y; nodePos[i*3+2] = n.pos.z;
+  }
+  nodeGeo.attributes.position.needsUpdate = true;
+
+  // Build links
+  let li = 0;
+  for (let i = 0; i < N && li < MAXL; i++) {
+    for (let j = i+1; j < N && li < MAXL; j++) {
+      const a = nodes[i].pos, b = nodes[j].pos;
+      const dist = a.distanceTo(b);
+      if (dist < LINK_DIST) {
+        // brightness by proximity to cursor + closeness
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        const curD = mid.distanceTo(pointer);
+        const heat = Math.max(0, 1 - curD / 6);
+        const t = (1 - dist / LINK_DIST);
+        const c = ink.clone().lerp(amber, Math.min(1, heat + t*0.2));
+        linePos[li*6+0]=a.x; linePos[li*6+1]=a.y; linePos[li*6+2]=a.z;
+        linePos[li*6+3]=b.x; linePos[li*6+4]=b.y; linePos[li*6+5]=b.z;
+        lineCol[li*6+0]=c.r; lineCol[li*6+1]=c.g; lineCol[li*6+2]=c.b;
+        lineCol[li*6+3]=c.r; lineCol[li*6+4]=c.g; lineCol[li*6+5]=c.b;
+        li++;
+      }
+    }
+  }
+  // zero the rest
+  for (let k = li; k < MAXL; k++) {
+    for (let m = 0; m < 6; m++) { linePos[k*6+m] = 0; lineCol[k*6+m] = 0; }
+  }
+  lineGeo.attributes.position.needsUpdate = true;
+  lineGeo.attributes.color.needsUpdate = true;
+  lineGeo.setDrawRange(0, li * 2);
+
+  scene.rotation.y += 0.0008;
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

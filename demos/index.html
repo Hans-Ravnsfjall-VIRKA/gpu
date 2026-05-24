@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebGPU demos — VIRKA</title>
+<style>
+  :root { --bg:#15171f; --bg2:#1c1f29; --ink:#f0eadd; --ink2:#a8a293; --accent:#e8a33d; --rule:#2b2f3a; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:"Geist",system-ui,sans-serif; min-height:100vh; padding:clamp(2rem,6vw,6rem); }
+  .head { max-width:60ch; margin-bottom:4rem; }
+  .eyebrow { font-family:ui-monospace,monospace; font-size:0.75rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--accent); margin-bottom:1rem; }
+  h1 { font-size:clamp(2rem,5vw,3.5rem); font-weight:500; letter-spacing:-0.04em; line-height:1; margin-bottom:1.5rem; }
+  .head p { font-size:1.05rem; color:var(--ink2); line-height:1.5; max-width:52ch; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:1.25rem; max-width:1100px; }
+  @media (max-width:720px){ .grid{ grid-template-columns:1fr; } }
+  a.card { display:block; background:var(--bg2); border:1px solid var(--rule); border-radius:14px; padding:2rem; text-decoration:none; color:inherit; transition:border-color .3s, transform .3s; }
+  a.card:hover { border-color:var(--accent); transform:translateY(-3px); }
+  .num { font-family:ui-monospace,monospace; font-size:0.75rem; letter-spacing:0.14em; color:var(--ink2); margin-bottom:1.5rem; }
+  .card h2 { font-size:1.6rem; font-weight:500; letter-spacing:-0.03em; margin-bottom:0.5rem; }
+  .card .fo { color:var(--accent); font-size:0.9rem; font-family:ui-monospace,monospace; margin-bottom:1rem; }
+  .card p { color:var(--ink2); font-size:0.95rem; line-height:1.5; }
+  .foot { margin-top:4rem; font-family:ui-monospace,monospace; font-size:0.75rem; color:var(--ink2); }
+  .foot a { color:var(--accent); }
+</style>
+</head>
+<body>
+  <div class="head">
+    <p class="eyebrow">WebGPU · Three.js · TSL</p>
+    <h1>Fýra hugskot.</h1>
+    <p>Fýra ymiskar interaktiónir til frí­síðuna, hvør við sínum týdningi. Opna hvørja fyri seg, prøva tær við músini, og vel tann, sum passar best til VIRKA. Tá tú hevur valt, byggi eg hana inn í forsíðuna.</p>
+  </div>
+
+  <div class="grid">
+    <a class="card" href="demo1-wordmark.html">
+      <p class="num">01</p>
+      <h2>Hugskot verða til mynd</h2>
+      <p class="fo">Particles → VIRKA wordmark</p>
+      <p>Spjadd punkt savnast saman til VIRKA-merkið og spjaðast aftur. "Úr spjaddum hugskotum til greiðan samleika." Trýst fyri at spjaða tey.</p>
+    </a>
+
+    <a class="card" href="demo2-liquid.html">
+      <p class="num">02</p>
+      <h2>Livandi yvirflata</h2>
+      <p class="fo">Liquid ink surface</p>
+      <p>Ein yvirflata, ið rørist eftir músini sum blekk í vatni. Taktil, premium, abstrakt. Brandið svarar tær.</p>
+    </a>
+
+    <a class="card" href="demo3-network.html">
+      <p class="num">03</p>
+      <h2>Netverkið</h2>
+      <p class="fo">Nodes &amp; connections</p>
+      <p>Nøgd, kanalar, hugskot — bundin saman við linjum, ið lýsa upp og flyta seg tá tú rørist. "Vit binda ting saman."</p>
+    </a>
+
+    <a class="card" href="demo4-type.html">
+      <p class="num">04</p>
+      <h2>Tekstur í rørslu</h2>
+      <p class="fo">Type in motion</p>
+      <p>"Royndir, nýhugsan, úrslit" bygt av túsundum av punktum, sum músin trýstir burtur sum vindur gjøgnum sand.</p>
+    </a>
+  </div>
+
+  <p class="foot">Allar brúka WebGPU við WebGL-fallback. Backend sæst niðast í hvørjari demo. · <a href="../index.html">← aftur til síðuna</a></p>
+</body>
+</html>

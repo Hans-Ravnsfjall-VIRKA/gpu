@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 2 — Livandi yvirflata</title>
+<style>
+  :root { --bg: #15171f; --ink: #f0eadd; --accent: #e8a33d; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: "Geist", system-ui, sans-serif; color: var(--ink); }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .overlay { position: fixed; left:0; right:0; bottom:0; padding: 2rem clamp(1.5rem,4vw,4rem); display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none; z-index:2; }
+  .label { max-width: 30ch; }
+  .label .eyebrow { font-family: ui-monospace,monospace; font-size:0.75rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--accent); margin-bottom:0.5rem; }
+  .label h1 { font-size: clamp(1.5rem,3vw,2.5rem); font-weight:500; letter-spacing:-0.03em; line-height:1.05; }
+  .label p { font-size:0.95rem; color:rgba(240,234,221,0.6); margin-top:0.75rem; max-width:36ch; }
+  .meta { font-family: ui-monospace,monospace; font-size:0.7rem; letter-spacing:0.08em; color:rgba(240,234,221,0.4); text-align:right; line-height:1.8; }
+  .hint { position: fixed; top:2rem; left:50%; transform:translateX(-50%); font-family:ui-monospace,monospace; font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; color:rgba(240,234,221,0.35); z-index:2; pointer-events:none; }
+  .back { position: fixed; top:1.5rem; left:clamp(1.5rem,4vw,4rem); font-family:ui-monospace,monospace; font-size:0.75rem; color:rgba(240,234,221,0.5); text-decoration:none; z-index:3; }
+  .back:hover { color: var(--ink); }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js",
+    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.tsl.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="errbox" style="position:fixed;top:0;left:0;right:0;z-index:99;background:#3a1212;color:#ffb4b4;font-family:ui-monospace,monospace;font-size:12px;padding:10px 16px;display:none;white-space:pre-wrap;line-height:1.5;"></div>
+<script>
+window.__showErr = function(msg){
+  var b = document.getElementById('errbox');
+  if(!b) return;
+  b.style.display = 'block';
+  b.textContent = 'ERROR: ' + msg;
+};
+window.addEventListener('error', function(e){
+  window.__showErr((e.message||e.error||'unknown') + (e.filename ? '\n@ '+e.filename+':'+e.lineno : ''));
+});
+window.addEventListener('unhandledrejection', function(e){
+  window.__showErr('Promise: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+});
+</script>
+
+<a href="index.html" class="back">← demos</a>
+<p class="hint">Flyt músina um yvirflatuna</p>
+<canvas id="c"></canvas>
+<div class="overlay">
+  <div class="label">
+    <p class="eyebrow">Livandi yvirflata</p>
+    <h1>Eitt brand, ið svarar.</h1>
+    <p>Snert yvirflatuna. Hon rørist eftir tær, sum blekk í vatni.</p>
+  </div>
+  <div class="meta" id="meta">backend: …</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { WebGPURenderer } from 'three/webgpu';
+import {
+  Fn, vec2, vec3, vec4, float, uniform, positionLocal, normalLocal,
+  sin, cos, mix, smoothstep, length, time, uv, dot, abs, pow, max
+} from 'three/tsl';
+import { detectBackend } from './webgpu-shared.js';
+
+const canvas = document.getElementById('c');
+const meta = document.getElementById('meta');
+let backendName = '…';
+detectBackend().then(b => { backendName = b; meta.innerHTML = `backend: ${b}`; });
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 0, 9);
+
+const renderer = new WebGPURenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x15171f, 1);
+
+const pointer = uniform(new THREE.Vector2(0, 0));
+const pointerVel = uniform(0);
+
+// A high-subdivision plane displaced by layered sine waves + a cursor ripple.
+const geo = new THREE.PlaneGeometry(20, 12, 220, 140);
+const mat = new THREE.MeshBasicNodeMaterial({ transparent: true });
+
+// Displacement field as a TSL function of local xy and time.
+const wave = Fn(([p]) => {
+  const t = time.mul(0.4);
+  let h = float(0);
+  h = h.add(sin(p.x.mul(0.6).add(t)).mul(0.5));
+  h = h.add(sin(p.y.mul(0.8).sub(t.mul(1.2))).mul(0.4));
+  h = h.add(sin(p.x.mul(1.3).add(p.y.mul(0.7)).add(t.mul(0.6))).mul(0.3));
+  // Cursor ripple: a bump that follows the pointer.
+  const d = length(p.sub(pointer));
+  const ripple = smoothstep(float(4.0), float(0.0), d).mul(
+    sin(d.mul(3.0).sub(time.mul(4.0)))
+  ).mul(0.8).mul(pointerVel.mul(0.6).add(0.4));
+  h = h.add(ripple);
+  return h;
+});
+
+const displaced = positionLocal.add(vec3(0, 0, wave(positionLocal.xy)));
+mat.positionNode = displaced;
+
+// Colour the surface: amber where elevated, deep ink in the troughs.
+const h = wave(positionLocal.xy);
+const lift = smoothstep(float(-0.6), float(1.2), h);
+const deep = vec3(0.08, 0.09, 0.13);
+const amber = vec3(0.91, 0.64, 0.24);
+const mid = vec3(0.20, 0.22, 0.30);
+let col = mix(deep, mid, lift);
+col = mix(col, amber, pow(lift, float(3.0)).mul(0.8));
+// Cursor glow
+const dCur = length(positionLocal.xy.sub(pointer));
+const glow = smoothstep(float(3.0), float(0.0), dCur).mul(0.35);
+col = col.add(amber.mul(glow));
+
+mat.colorNode = vec4(col, float(1.0));
+
+const mesh = new THREE.Mesh(geo, mat);
+mesh.rotation.x = -0.5;
+scene.add(mesh);
+
+// Pointer mapped to plane coords (rough)
+let lastX = 0, lastY = 0, vel = 0;
+addEventListener('pointermove', (e) => {
+  const nx = (e.clientX / innerWidth - 0.5) * 2;
+  const ny = -(e.clientY / innerHeight - 0.5) * 2;
+  const px = nx * 10;
+  const py = ny * 5 + 3; // offset for the tilt
+  pointer.value.set(px, py);
+  vel = Math.min(1, Math.hypot(px - lastX, py - lastY) * 0.5);
+  pointerVel.value = vel;
+  lastX = px; lastY = py;
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  pointerVel.value *= 0.94; // decay
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
