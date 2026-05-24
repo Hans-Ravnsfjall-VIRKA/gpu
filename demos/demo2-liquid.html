@@ -61,8 +61,7 @@ window.addEventListener('unhandledrejection', function(e){
 </div>
 
 <script type="module">
-import * as THREE from 'three';
-import { WebGPURenderer } from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import {
   Fn, vec2, vec3, vec4, float, uniform, positionLocal, normalLocal,
   sin, cos, mix, smoothstep, length, time, uv, dot, abs, pow, max
@@ -78,7 +77,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
 camera.position.set(0, 0, 9);
 
-const renderer = new WebGPURenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x15171f, 1);

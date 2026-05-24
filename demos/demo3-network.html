@@ -61,8 +61,7 @@ window.addEventListener('unhandledrejection', function(e){
 </div>
 
 <script type="module">
-import * as THREE from 'three';
-import { WebGPURenderer } from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { detectBackend } from './webgpu-shared.js';
 
 const canvas = document.getElementById('c');
@@ -73,7 +72,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 100);
 camera.position.z = 14;
 
-const renderer = new WebGPURenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x15171f, 1);

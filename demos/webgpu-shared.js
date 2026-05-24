@@ -3,7 +3,7 @@
 // when WebGPU is unavailable. TSL (Three Shading Language) node materials
 // work across both backends.
 
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 
 // Detect WebGPU support for a small UI hint (the renderer falls back on
 // its own regardless; this is only for showing the user which backend ran).
