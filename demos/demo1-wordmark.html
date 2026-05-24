@@ -104,6 +104,10 @@ function updateMeta() {
 }
 
 async function build() {
+  // WebGPURenderer must finish initializing before TSL node materials can
+  // compile. Without this, node materials silently render nothing.
+  await renderer.init();
+
   // Sample the VIRKA logo into target positions.
   let targets;
   try {
@@ -136,7 +140,7 @@ async function build() {
   geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count*3), 3));
 
-  const material = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+  const material = new THREE.PointsNodeMaterial({ transparent: true, depthWrite: false });
 
   const aTarget = attribute('aTarget', 'vec3');
   const aScatter = attribute('aScatter', 'vec3');
@@ -169,7 +173,7 @@ async function build() {
   material.colorNode = vec4(col, float(0.9));
 
   // Size
-  material.scaleNode = mix(float(0.03), float(0.055), assembled).add(aRnd.mul(0.02));
+  material.sizeNode = mix(float(2.5), float(5.0), assembled).add(aRnd.mul(2.0));
 
   const points = new THREE.Points(geo, material);
   scene.add(points);

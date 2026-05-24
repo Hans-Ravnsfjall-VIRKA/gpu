@@ -147,6 +147,8 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+await renderer.init();
+
 renderer.setAnimationLoop(() => {
   pointerVel.value *= 0.94; // decay
   renderer.render(scene, camera);

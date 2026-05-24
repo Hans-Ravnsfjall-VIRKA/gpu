@@ -121,7 +121,7 @@ for (let i=0;i<count;i++) rnd[i]=Math.random();
 geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
 
 // We animate positions in TSL via a node material.
-const nodeMat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+const nodeMat = new THREE.PointsNodeMaterial({ transparent: true, depthWrite: false });
 const aTarget = attribute('aTarget','vec3');
 const aRnd = attribute('aRnd','float');
 
@@ -139,7 +139,7 @@ nodeMat.positionNode = displaced.add(vec3(shimmer, shimmer.mul(0.6), float(0)));
 const heat = smoothstep(float(5.0), float(0.0), d);
 const col = mix(vec3(0.94,0.92,0.86), vec3(0.91,0.64,0.24), heat);
 nodeMat.colorNode = vec4(col, float(0.92));
-nodeMat.scaleNode = float(0.04).add(heat.mul(0.03)).add(aRnd.mul(0.015));
+nodeMat.sizeNode = float(3.5).add(heat.mul(2.5)).add(aRnd.mul(1.5));
 
 const points = new THREE.Points(geo, nodeMat);
 scene.add(points);
@@ -157,6 +157,8 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
+
+await renderer.init();
 
 renderer.setAnimationLoop(() => {
   pointerVel.value *= 0.92;
